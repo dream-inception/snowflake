@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能灯控制界面</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- 引入 Iro.js 库 -->
+    <script src="iro/iro.min.js"></script>
+    <!-- 引入 Font Awesome 图标库 -->
+    <link rel="stylesheet" href="css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <!-- 网络配置标签页 -->
+        <div class="tab" id="network-config">
+            <h2><i class="fas fa-network-wired"></i>网络配置</h2>
+            <form id="network-form">
+                <div class="form-group">
+                    <label for="ssid">路由器名称 (SSID):</label>
+                    <input type="text" id="ssid" name="ssid" placeholder="请输入SSID" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">密码:</label>
+                    <div class="password-container">
+                        <input type="password" id="password" name="password" placeholder="请输入密码" minlength="8" required>
+                        <button type="button" id="toggle-password" class="toggle-password"><i class="fas fa-eye"></i></button>
+                    </div>
+                </div>
+
+                <button type="submit" class="submit-btn"><i class="fas fa-paper-plane"></i> 提交</button>
+            </form>
+        </div>
+
+        <!-- 灯条设置标签页 -->
+        <div class="tab" id="white-settings">
+            <h2><i class="fas fa-lightbulb"></i>灯条设置</h2>
+            <!-- <div id="temperature-picker-container"></div> -->
+            <div class="wrap">
+              <div class="lamp-container">
+                <!-- 使用 Font Awesome 灯泡图标 -->
+                <i class="fa-solid fa-lightbulb lamp-icon" id="lamp"></i>
+              </div>
+            </div>
+            
+            <div class="wrap">
+              <div class="controls">
+                  <div class="control-group">
+                      <label for="brightness">亮度</label>
+                      <div class="slider-container">
+                        <input type="range" id="brightness" name="brightness" min="5" max="100" value="100" step="1">
+                        <div class="value-display" id="brightnessDisplay">100%</div>
+                      </div>
+                  </div>
+                  <div class="control-group">
+                      <label for="colorTemp">色温 (K)</label>
+                      <dev class="slider-container">
+                        <input type="range" id="colorTemp" name="colorTemp" min="2000" max="6500" value="2700" step="100">
+                        <div class="value-display" id="colorTempDisplay">2700K</div>
+                      </dev>
+                  </div>
+                  <div class="control-group">
+                      <label>预设模式</label>
+                      <div class="preset-buttons">
+                          <button data-brightness="80" data-color-temp="4000">
+                              <i class="fa-solid fa-book"></i>阅读模式
+                          </button>
+                          <button data-brightness="30" data-color-temp="2700">
+                              <i class="fa-solid fa-moon"></i>夜间模式
+                          </button>
+                          <button data-brightness="100" data-color-temp="6500">
+                              <i class="fa-solid fa-sun"></i>白天模式
+                          </button>
+                      </div>
+                  </div>
+              </div>
+            </div>
+        </div>
+
+        <!-- 灯环设置标签页 -->
+        <div class="tab" id="color-settings">
+            <h2><i class="fas fa-palette"></i>灯环设置</h2>
+              <div class="wrap">
+                <div class="colorPicker" id="colorPicker"></div>
+              </div>
+              <div class="wrap">
+                <div class="half readout">
+                  <div class="swatchGrid" id="swatch-grid">
+                    <div class="swatch" data-color="#ffffff" style="background: #ffffff"></div>
+                    <div class="swatch" data-color="#5f2cdd" style="background: #5f2cdd"></div>
+                    <div class="swatch" data-color="#752c53" style="background: #752c53"></div>
+                    <div class="swatch" data-color="#3b8456" style="background: #3b8456"></div>
+                    <div class="swatch" data-color="#a0563d" style="background: #a0563d"></div>
+                    <div class="swatch" data-color="#5f5850" style="background: #5f5850"></div>
+                    <div class="swatch" data-color="#c3c3c6" style="background: #c3c3c6"></div>
+                    <div class="swatch" data-color="#edf145" style="background: #edf1ff"></div>
+                    
+                    <div class="swatch" data-color="#da3855" style="background: #da3855"></div>
+                    <div class="swatch" data-color="#eda541" style="background: #eda541"></div>
+                    <div class="swatch" data-color="#f5ea5a" style="background: #f5ea5a"></div>
+                    <div class="swatch" data-color="#75b85b" style="background: #75b85b"></div>
+                    <div class="swatch" data-color="#66a5d7" style="background: #66a5d7"></div>
+                    <div class="swatch" data-color="#817799" style="background: #817799"></div>
+                    <div class="swatch" data-color="#e17ea5" style="background: #e17ea5"></div>
+                    <div class="swatch" data-color="#f4cdaf" style="background: #f4cdaf"></div>
+                  </div>
+                  <span class="title">色彩转换：</span>
+                  <div id="values"></div>
+                </div>
+              </div>
+              
+            <!-- </div> -->
+
+        </div>
+
+        <!-- 场景选择标签页 -->
+        <div class="tab" id="scene-selection">
+            <h2><i class="fas fa-wand-magic-sparkles"></i>场景选择</h2>
+            <div class="scenes">
+                <div class="scene-item">
+                    <button class="scene-btn" data-scene="rainbow"><i class="fas fa-rainbow"></i> 彩虹旋转</button>
+                    <p class="scene-description">多彩的彩虹色旋转效果。</p>
+                </div>
+                <div class="scene-item">
+                    <button class="scene-btn" data-scene="chase"><i class="fas fa-running"></i> 双向追逐</button>
+                    <p class="scene-description">灯光双向流动，充满动感。</p>
+                </div>
+                <div class="scene-item">
+                    <button class="scene-btn" data-scene="arrow"><i class="fas fa-arrow-circle-right"></i> 旋转箭头</button>
+                    <p class="scene-description">箭头状的旋转灯光效果。</p>
+                </div>
+                <div class="scene-item">
+                    <button class="scene-btn" data-scene="ring-wave"><i class="fas fa-ring"></i> 环形波</button>
+                    <p class="scene-description">环形的波动光效，优雅流畅。</p>
+                </div>
+                <div class="scene-item">
+                    <button class="scene-btn" data-scene="breath-ring"><i class="fas fa-heartbeat"></i> 呼吸环</button>
+                    <p class="scene-description">柔和的呼吸灯效，营造温馨氛围。</p>
+                </div>
+                <div class="scene-item">
+                    <button class="scene-btn" data-scene="radar-scan"><i class="fas fa-radar"></i> 雷达扫描</button>
+                    <p class="scene-description">仿雷达扫描的动态灯光效果。</p>
+                </div>
+                <div class="scene-item">
+                    <button class="scene-btn" data-scene="three-light-chase"><i class="fas fa-lightbulb"></i> 三光追逐</button>
+                    <p class="scene-description">三束光源交替追逐，效果炫目。</p>
+                </div>
+                <div class="scene-item">
+                    <button class="scene-btn" data-scene="breath-flash"><i class="fas fa-flask"></i> 呼吸闪烁</button>
+                    <p class="scene-description">结合呼吸和闪烁的动态灯效。</p>
+                </div>
+                <div class="scene-item">
+                    <button class="scene-btn" data-scene="clock-sim"><i class="fas fa-clock"></i> 时钟模拟</button>
+                    <p class="scene-description">模拟时钟的灯光变化。</p>
+                </div>
+                <div class="scene-item">
+                    <button class="scene-btn" data-scene="music-beat"><i class="fas fa-music"></i> 音乐律动</button>
+                    <p class="scene-description">根据音乐节奏变化的灯光效果。</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 定时开关标签页 -->
+        <div class="tab" id="timer-switch">
+            <h2><i class="fas fa-clock"></i>定时开关</h2>
+            <form id="timer-form">
+                <div class="form-group">
+                    <label for="timer-on">开灯时间:</label>
+                    <input type="time" id="timer-on" name="timer-on" required>
+                </div>
+                <div class="form-group">
+                    <label for="timer-off">关灯时间:</label>
+                    <input type="time" id="timer-off" name="timer-off" required>
+                </div>
+                <button type="submit" class="submit-btn"><i class="fas fa-paper-plane"></i> 设置定时</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 底部导航栏 -->
+    <div class="bottom-nav">
+        <button class="nav-btn active" data-tab="network-config"><i class="fas fa-network-wired"></i>
+          <span>网络配置</span>
+        </button>
+        <button class="nav-btn" data-tab="white-settings"><i class="fas fa-lightbulb"></i>
+          <span>灯条设置</span>
+        </button>
+        <button class="nav-btn" data-tab="color-settings"><i class="fas fa-palette"></i>
+          <span>灯环设置</span>
+        </button>
+        <button class="nav-btn" data-tab="scene-selection"><i class="fas fa-wand-magic-sparkles"></i>
+          <span>场景选择</span>
+        </button>
+        <button class="nav-btn" data-tab="timer-switch"><i class="fas fa-clock"></i>
+          <span>定时开关</span>
+        </button>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
