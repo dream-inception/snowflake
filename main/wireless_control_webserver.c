@@ -27,7 +27,10 @@
 #include "storage.h"
 #include "light_driver.h"
 #include "wifi.h"
+#include "ble_hid_device.h"
+#include "csi_detect.h"
 
+#include "hap.h"
 
 static const char *TAG = "wireless_control_webserver";
 
@@ -126,6 +129,34 @@ static esp_err_t rest_common_get_handler(httpd_req_t *req)
     return ESP_OK;
 }
 
+static esp_err_t get_status_handler(httpd_req_t *req)
+{
+    cJSON *root = cJSON_CreateObject();
+    cJSON_AddNumberToObject(root, "wifi", wifi_sta_is_connected());
+    cJSON_AddNumberToObject(root, "ble", ble_hid_is_connected());
+    cJSON_AddNumberToObject(root, "homekit", hap_get_paired_controller_count()? 1: 0);
+    cJSON_AddNumberToObject(root, "csi", csi_detect_is_started());
+
+    ESP_LOGW(TAG, "homekit: %d", hap_get_paired_controller_count());
+
+    char ssid[32] = {0};
+    char password[64] = {0};
+    extern esp_err_t snowflake_get_router(char *ssid, char *password);
+    snowflake_get_router(ssid, password);
+
+    if (strlen(ssid) > 0 && strlen(password) > 0) {
+        cJSON_AddStringToObject(root, "ssid", ssid);
+        cJSON_AddStringToObject(root, "password", password);
+    }
+
+    char *resp_data = cJSON_Print(root);
+    httpd_resp_sendstr(req, resp_data);
+    free(resp_data);
+    cJSON_Delete(root);
+
+    return ESP_OK;
+}
+
 static esp_err_t page_switch_handler(httpd_req_t *req)
 {
     esp_err_t ret = ESP_OK;
@@ -162,9 +193,9 @@ static esp_err_t page_switch_handler(httpd_req_t *req)
     char *page = cJSON_GetObjectItem(root, "page")->valuestring;
 
     if (strcasecmp(page, "white-settings") == 0) {
-        light_set_mode(LIGHT_MODE_BAR);
+        // light_set_mode(LIGHT_MODE_BAR);
     } else if (strcasecmp(page, "color-settings") == 0) {
-        light_set_mode(LIGHT_MODE_RING);
+        // light_set_mode(LIGHT_MODE_RING);
     } else {
         ESP_LOGI(TAG, "page: %s", page);
     }
@@ -175,6 +206,70 @@ RESP_DATA:
 
     char *resp_data = NULL;
     asprintf(&resp_data, "{\"errno\":%d, \"err_msg\":\"success\"}", ESP_OK);
+    ESP_LOGI(TAG, "resp_data: %s", resp_data);
+    httpd_resp_sendstr(req, resp_data);
+    free(resp_data);
+
+    return ret;
+}
+
+static esp_err_t nightlight_config_handler(httpd_req_t *req)
+{
+    esp_err_t ret = ESP_OK;
+    int total_len = req->content_len;
+    int cur_len = 0;
+    char *buf = ((rest_server_context_t *)(req->user_ctx))->scratch;
+    int received = 0;
+
+    if (total_len >= SCRATCH_BUFSIZE) {
+        /* Respond with 500 Internal Server Error */
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "content too long");
+        ret = ESP_FAIL;
+        goto RESP_DATA;
+    }
+
+    while (cur_len < total_len) {
+        received = httpd_req_recv(req, buf + cur_len, total_len);
+
+        if (received <= 0) {
+            /* Respond with 500 Internal Server Error */
+            httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Failed to post control value");
+            ret = ESP_FAIL;
+            goto RESP_DATA;
+        }
+
+        cur_len += received;
+    }
+
+    buf[total_len] = '\0';
+
+    ESP_LOGI(TAG, "command: %s", buf);
+
+    cJSON *root = cJSON_Parse(buf);
+
+    // {sleep: "00:00", wake: "06:00"}
+    char *sleep = cJSON_GetObjectItem(root, "sleep")->valuestring;
+    char *wake  = cJSON_GetObjectItem(root, "wake")->valuestring;
+    int csi = cJSON_GetObjectItem(root, "csi")->valueint;
+
+    extern esp_err_t snowflake_set_nightlight(time_t sleep_time, time_t wake_time, bool csi_detect_enable);
+    struct tm sleep_tm = {0};
+    struct tm wake_tm = {0};
+
+    strptime(sleep, "%H:%M", &sleep_tm);
+    strptime(wake, "%H:%M", &wake_tm);
+
+    time_t sleep_time = mktime(&sleep_tm);
+    time_t wake_time = mktime(&wake_tm);
+
+    snowflake_set_nightlight(sleep_time, wake_time, csi);
+
+    cJSON_Delete(root);
+
+RESP_DATA:
+
+    char *resp_data = NULL;
+    asprintf(&resp_data, "{\"errno\":%d, \"err_msg\":\"success\"}", ret);
     ESP_LOGI(TAG, "resp_data: %s", resp_data);
     httpd_resp_sendstr(req, resp_data);
     free(resp_data);
@@ -220,6 +315,10 @@ static esp_err_t network_config_handler(httpd_req_t *req)
     ESP_LOGI(TAG, "ssid: %s, password: %s", ssid, password);
 
     wifi_sta_set_config(ssid, password, 0);
+
+    extern esp_err_t snowfloake_set_router(const char *ssid, const char *password);
+    snowfloake_set_router(ssid, password);
+
 
     cJSON_Delete(root);
 
@@ -394,7 +493,7 @@ static esp_err_t scene_selection_handler(httpd_req_t *req)
     } else if (strcasecmp(scene, "breath-flash") == 0) {
         light_set_mode(LIGHT_MODE_BREATHING);
     } else if (strcasecmp(scene, "clock-sim") == 0) {
-        light_set_mode(LIGHT_MODE_CLOCK_SIMULATION);
+        // light_set_mode(LIGHT_MODE_CLOCK_SIMULATION);
     } else if (strcasecmp(scene, "music-beat") == 0) {
         light_set_mode(LIGHT_MODE_AUDIO_RESPONSIVE);
     } else {
@@ -414,6 +513,7 @@ RESP_DATA:
     return ret;
 }
 
+#include <hap_platform_httpd.h>
 
 
 esp_err_t web_server_start(const char *base_path)
@@ -422,12 +522,9 @@ esp_err_t web_server_start(const char *base_path)
     strlcpy(rest_context->base_path, base_path, sizeof(rest_context->base_path));
 
     esp_err_t ret = ESP_OK;
+    httpd_handle_t *server = hap_platform_httpd_get_handle();
 
-    extern httpd_handle_t *hap_httpd_get_handle();
-    httpd_handle_t *server = hap_httpd_get_handle();
-    ESP_LOGW(TAG, "*server: %p", *server);
-
-    if (server == NULL || *server == NULL) {
+    if (server == NULL || *server == NULL) {    
         httpd_config_t config = HTTPD_DEFAULT_CONFIG();
         config.recv_wait_timeout  = 30;
         config.uri_match_fn = httpd_uri_match_wildcard;
@@ -435,7 +532,54 @@ esp_err_t web_server_start(const char *base_path)
         ESP_LOGI(TAG, "Starting HTTP *Server");
         server = calloc(1, sizeof(httpd_handle_t));
         ret = httpd_start(server, &config);
+
+        /* URI handler for getting web *server files */
+        httpd_uri_t common_get_uri = {
+            .uri = "/*",
+            .method = HTTP_GET,
+            .handler = rest_common_get_handler,
+            .user_ctx = rest_context
+        };
+        httpd_register_uri_handler(*server, &common_get_uri);
+    } else {
+        /**
+         * @brief Compatible with homekit, register the following URI
+         */
+        const char *page[] = {
+            "/",
+            "/style.css",
+            "/script.js",
+            "/iro/iro.min.js",
+            "/css/all.min.css",
+            "/webfonts/fa-solid-900.woff2",
+            "/favicon.ico", // For favicon
+
+            "/hotspot-detect.html", // For captive portal detection on iOS
+        };
+        /* URI handler for getting web *server files */
+        httpd_uri_t common_get_test_uri = {
+            .uri = "/",
+            .method = HTTP_GET,
+            .handler = rest_common_get_handler,
+            .user_ctx = rest_context
+        };
+
+        for (int i = 0; i < sizeof(page) / sizeof(page[0]); i++) {
+            common_get_test_uri.uri = page[i];
+            httpd_register_uri_handler(*server, &common_get_test_uri);
+        }
     }
+
+
+    /* URI handler for fetching system info */
+    httpd_uri_t get_status_uri = {
+        .uri = "/device-status",
+        .method = HTTP_GET,
+        .handler = get_status_handler,
+        .user_ctx = rest_context
+    };
+
+    httpd_register_uri_handler(*server, &get_status_uri);
 
 
     /* URI handler for fetching system info */
@@ -473,6 +617,14 @@ esp_err_t web_server_start(const char *base_path)
     };
     httpd_register_uri_handler(*server, &scene_selection_uri);
 
+    httpd_uri_t nightlight_config_uri = {
+        .uri = "/nightlight-config",
+        .method = HTTP_POST,
+        .handler = nightlight_config_handler,
+        .user_ctx = rest_context
+    };
+    httpd_register_uri_handler(*server, &nightlight_config_uri);
+
     httpd_uri_t page_switch_uri = {
         .uri = "/page-switch",
         .method = HTTP_POST,
@@ -480,15 +632,6 @@ esp_err_t web_server_start(const char *base_path)
         .user_ctx = rest_context
     };
     httpd_register_uri_handler(*server, &page_switch_uri);
-
-    /* URI handler for getting web *server files */
-    httpd_uri_t common_get_uri = {
-        .uri = "/*",
-        .method = HTTP_GET,
-        .handler = rest_common_get_handler,
-        .user_ctx = rest_context
-    };
-    httpd_register_uri_handler(*server, &common_get_uri);
 
     return ret;
 }
@@ -531,11 +674,11 @@ esp_err_t wireless_control_webserver_start(const char *mdns_name)
         {"path", "/"}
     };
 
+    /**
+     * @brief Compatible with homekit
+     */
     char hostname[32];
     mdns_hostname_get(hostname);
-
-    ESP_LOGW(TAG, "hostname: %s, mdns_name: %s", hostname, mdns_name);
-
     if (strcasecmp(mdns_name, hostname) != 0) {
         mdns_init();
         mdns_hostname_set(mdns_name);

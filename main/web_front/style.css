@@ -11,6 +11,13 @@ body {
     color: #ecf0f1;
 }
 
+/* 添加浏览器前缀 */
+input[type="range"] {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+}
+
 .container {
     flex: 1;
     padding: 20px;
@@ -418,3 +425,197 @@ input[type="range"] {
     color: MediumSlateBlue;
   }
 
+
+  .status-container {
+    display: flex;
+    justify-content: space-between;
+    margin: 20px 0;
+    width: 100%;
+}
+
+.status-card {
+    padding: 10px;
+    border-radius: 10px;
+    text-align: center;
+    color: white;
+    width: 80px;
+    transition: transform 0.3s;
+}
+
+.status-card i {
+    font-size: 24px;
+    margin-bottom: 5px;
+    transition: color 0.3s;
+}
+
+.status-card p {
+    margin: 0;
+    font-size: 12px;
+}
+
+.status-card:hover {
+    transform: scale(1.05);
+}
+
+/* 通过颜色指示连接状态 */
+#wifi-icon.connected,
+#ble-icon.enabled,
+#homekit-icon.configured {
+    color: #2ecc71; /* 绿色表示已连接或已开启 */
+}
+
+#wifi-icon.disconnected,
+#ble-icon.disabled,
+#homekit-icon.not-configured {
+    color: #e74c3c; /* 红色表示未连接或未开启 */
+}
+
+@media (max-width: 600px) {
+    .status-card {
+        width: 60px;
+        padding: 8px;
+    }
+
+    .status-card i {
+        font-size: 20px;
+    }
+
+    .status-card p {
+        font-size: 10px;
+    }
+}
+
+
+
+
+
+.status-container {
+    display: flex;
+    justify-content: center;
+    gap: 20px; /* 图标之间的间距 */
+    margin: 50px 0;
+}
+
+.status-card {
+    background-color: #34495e;
+    padding: 10px;
+    border-radius: 10px;
+    text-align: center;
+    color: white;
+    width: 80px;
+    pointer-events: none; /* 禁用鼠标交互 */
+}
+
+.status-card i {
+    font-size: 24px;
+    margin-bottom: 5px;
+}
+
+.status-card p {
+    margin: 0;
+    font-size: 12px;
+}
+
+
+/* 通过颜色指示连接状态 */
+#wifi-icon.connected,
+#ble-icon.enabled,
+#homekit-icon.configured {
+    color: #2ecc71; /* 绿色表示已连接或已开启 */
+}
+
+#wifi-icon.disconnected,
+#ble-icon.disabled,
+#homekit-icon.not-configured {
+    color: #e74c3c; /* 红色表示未连接或未开启 */
+}
+
+@media (max-width: 600px) {
+    .status-card {
+        width: 60px;
+        padding: 8px;
+    }
+
+    .status-card i {
+        font-size: 20px;
+    }
+
+    .status-card p {
+        font-size: 10px;
+    }
+}
+
+
+
+.error-message {
+    display: none;
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background-color: rgba(255, 0, 0, 0.8);
+    color: white;
+    padding: 10px 20px;
+    border-radius: 5px;
+    z-index: 1000;
+    animation: fadeOut 2s 3s forwards;
+}
+
+@keyframes fadeOut {
+    to {
+        opacity: 0;
+        display: none;
+    }
+}
+
+
+/* 开关容器样式 */
+.wifi-csi-switch {
+    position: relative;
+    display: inline-block;
+    width: 60px;
+    height: 34px;
+}
+
+/* 隐藏默认的复选框 */
+.wifi-csi-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+/* 滑块样式 */
+.wifi-csi-slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #ccc;
+    transition: 0.4s;
+    border-radius: 34px;
+}
+
+/* 滑块中的圆形 */
+.wifi-csi-slider::before {
+    position: absolute;
+    content: "";
+    height: 26px;
+    width: 26px;
+    left: 4px;
+    bottom: 4px;
+    background-color: white;
+    transition: 0.4s;
+    border-radius: 50%;
+}
+
+/* 开启状态背景颜色 */
+input:checked + .wifi-csi-slider {
+    background-color: #4CAF50;
+}
+
+/* 开启状态滑块位置 */
+input:checked + .wifi-csi-slider::before {
+    transform: translateX(26px);
+}

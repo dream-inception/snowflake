@@ -14,6 +14,7 @@
 
 #include <stdio.h>
 #include <stdbool.h>
+#include <string.h>
 #include <time.h>
 #include <math.h>
 
@@ -30,12 +31,13 @@ static const char *TAG = "light_driver";
 #define LED_INDICATOR_GPIO          GPIO_NUM_39
 #define LED_INDICATOR_NUM           1
 
-#define LED_BAR_1_GPIO              GPIO_NUM_8
-#define LED_BAR_2_GPIO              GPIO_NUM_46
-#define LED_BAR_3_GPIO              GPIO_NUM_45
-#define LED_BAR_4_GPIO              GPIO_NUM_38
-#define LED_BAR_5_GPIO              GPIO_NUM_13
-#define LED_BAR_6_GPIO              GPIO_NUM_12
+#define LED_BAR_1_GPIO              GPIO_NUM_12
+#define LED_BAR_2_GPIO              GPIO_NUM_13
+#define LED_BAR_3_GPIO              GPIO_NUM_38
+#define LED_BAR_4_GPIO              GPIO_NUM_45
+#define LED_BAR_5_GPIO              GPIO_NUM_46
+#define LED_BAR_6_GPIO              GPIO_NUM_8
+
 #define LED_BAR_NUM                 6
 
 #define LED_FADE_MS                 500
@@ -54,22 +56,27 @@ typedef struct {
 } light_info_t;
 
 static light_info_t g_light_info = {
-    .mode = LIGHT_MODE_BAR,
+    .mode = LIGHT_MODE_RING_BAR,
 
     .bar_on = true,
-    .bar_brightness = 20,
-    .bar_temperature = 0,
+    .bar_brightness = 10,
+    .bar_temperature = 50,
 
     .ring_on = false,
     .ring_hue = 0,
     .ring_saturation = 0,
-    .ring_value = 20,
+    .ring_value = 100,
 };
 
 
 esp_err_t light_ring_set_hsv(uint16_t hue, uint8_t saturation, uint8_t value)
 {
     ESP_LOGI(TAG, "light_ring_set_hsv : %d, %d, %d", hue, saturation, value);
+
+    if (g_light_info.mode >= LIGHT_MODE_EFFECT) {
+        g_light_info.mode = LIGHT_MODE_RING_BAR;
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
 
     if (hue > 360) {
         hue = 360;
@@ -85,7 +92,8 @@ esp_err_t light_ring_set_hsv(uint16_t hue, uint8_t saturation, uint8_t value)
 
     led_ws2812_set_hsv(LED_RING_GPIO, LED_RING_NUM, hue, saturation, value, 0);
 
-    if (g_light_info.ring_on) {
+    if (g_light_info.ring_on || value > 0) {
+        g_light_info.ring_on = true;
         g_light_info.ring_hue = hue;
         g_light_info.ring_saturation = saturation;
         g_light_info.ring_value = value;
@@ -149,22 +157,41 @@ esp_err_t light_ring_get_hsv(uint16_t *hue, uint8_t *saturation, uint8_t *value)
     return ESP_OK;
 }
 
+esp_err_t light_ring_blink_start(uint16_t hue, uint8_t saturation, uint8_t value, uint32_t period_ms)
+{
+    // light_ring_set_hsv(hue, saturation, value);
+    uint8_t r, g, b;
+    led_hsv2rgb(hue, saturation, value, &r, &g, &b);
+
+    led_ws2812_blink_start(LED_RING_GPIO, LED_RING_NUM, r, g, b, period_ms);
+
+    return ESP_OK;
+}
+
+esp_err_t light_ring_blink_stop()
+{
+    led_ws2812_blink_stop(LED_RING_GPIO);
+
+    return ESP_OK;
+}
+
+
 esp_err_t light_bar_set_cwt(int8_t brightness, int8_t temperature, uint32_t fade_ms)
 {
-    uint8_t warn = temperature * brightness / 100;
-    uint8_t cold = brightness - warn;
+    uint8_t cold = temperature * brightness / 100;
+    uint8_t warm = brightness - cold;
 
-    ESP_LOGI(TAG, "brightness: %d, temperature: %d, warn: %d, cold: %d",
-                 brightness, temperature, warn, cold);
+    ESP_LOGD(TAG, "brightness: %d, temperature: %d, warm: %d, cold: %d",
+                 brightness, temperature, warm, cold);
 
-    gpio_num_t light_gpio_warn[] = {
+    gpio_num_t light_gpio_warm[] = {
         LED_BAR_1_GPIO,
         LED_BAR_3_GPIO,
         LED_BAR_5_GPIO,
     };
 
-    for (int i = 0; i < sizeof(light_gpio_warn) / sizeof(light_gpio_warn[0]); i++) {
-        led_pwm_set(light_gpio_warn[i], warn, fade_ms);
+    for (int i = 0; i < sizeof(light_gpio_warm) / sizeof(light_gpio_warm[0]); i++) {
+        led_pwm_set(light_gpio_warm[i], warm, fade_ms);
     }
 
     gpio_num_t light_gpio_cold[] = {
@@ -182,7 +209,15 @@ esp_err_t light_bar_set_cwt(int8_t brightness, int8_t temperature, uint32_t fade
         g_light_info.bar_temperature = temperature;
     }
 
-    storage_set("light_info", &g_light_info, sizeof(light_info_t));
+    if (brightness > 0) {
+        g_light_info.bar_on = true;
+    } else if (brightness == 0) {
+        g_light_info.bar_on = false;
+    }
+
+    if (g_light_info.bar_on) {
+        storage_set("light_info", &g_light_info, sizeof(light_info_t));
+    }
 
     return ESP_OK;
 }
@@ -208,7 +243,6 @@ esp_err_t light_bar_set_brightness(int8_t brightness)
 
 esp_err_t light_bar_set_temperature(int8_t temperature)
 {
-    ESP_LOGW(TAG, "temperature: %d", temperature);
     if (temperature > 100) {
         temperature = 100;
     } else if (temperature < 0) {
@@ -220,7 +254,6 @@ esp_err_t light_bar_set_temperature(int8_t temperature)
     return ESP_OK;
 }
 
-// esp_err_t light_bar_set_on(bool on)
 esp_err_t light_bar_set_on(bool on)
 {
     g_light_info.bar_on = on;
@@ -252,6 +285,13 @@ esp_err_t light_ring_set_on(bool on)
     return ESP_OK;
 }
 
+esp_err_t light_ring_get_on(bool *on)
+{
+    *on = g_light_info.ring_on;
+
+    return ESP_OK;
+}
+
 esp_err_t light_bar_get_brightness(uint8_t *brightness)
 {
     *brightness = g_light_info.bar_brightness;
@@ -262,6 +302,60 @@ esp_err_t light_bar_get_brightness(uint8_t *brightness)
 esp_err_t light_bar_get_temperature(uint8_t *temperature)
 {
     *temperature = g_light_info.bar_temperature;
+
+    return ESP_OK;
+}
+
+esp_err_t light_bar_blink_start(int8_t brightness, int8_t temperature, uint32_t period_ms)
+{
+    uint8_t warm = temperature * brightness / 100;
+    uint8_t cold = brightness - warm;
+
+    gpio_num_t light_gpio_warm[] = {
+        LED_BAR_1_GPIO,
+        LED_BAR_3_GPIO,
+        LED_BAR_5_GPIO,
+    };
+
+    for (int i = 0; i < sizeof(light_gpio_warm) / sizeof(light_gpio_warm[0]); i++) {
+        led_pwm_blink_start(light_gpio_warm[i], warm, period_ms);
+    }
+
+    gpio_num_t light_gpio_cold[] = {
+        LED_BAR_2_GPIO,
+        LED_BAR_4_GPIO,
+        LED_BAR_6_GPIO,
+    };
+
+    for (int i = 0; i < sizeof(light_gpio_cold) / sizeof(light_gpio_cold[0]); i++) {
+        led_pwm_blink_start(light_gpio_cold[i], cold, period_ms);
+    }
+
+    return ESP_OK;
+}
+
+
+esp_err_t light_bar_blink_stop()
+{
+    gpio_num_t light_gpio_warm[] = {
+        LED_BAR_1_GPIO,
+        LED_BAR_3_GPIO,
+        LED_BAR_5_GPIO,
+    };
+
+    for (int i = 0; i < sizeof(light_gpio_warm) / sizeof(light_gpio_warm[0]); i++) {
+        led_pwm_blink_stop(light_gpio_warm[i]);
+    }
+
+    gpio_num_t light_gpio_cold[] = {
+        LED_BAR_2_GPIO,
+        LED_BAR_4_GPIO,
+        LED_BAR_6_GPIO,
+    };
+
+    for (int i = 0; i < sizeof(light_gpio_cold) / sizeof(light_gpio_cold[0]); i++) {
+        led_pwm_blink_stop(light_gpio_cold[i]);
+    }
 
     return ESP_OK;
 }
@@ -343,59 +437,99 @@ void light_mode_breathing()
     }
 }
 
-// 根据音频输入更新 LED 灯效
-static void display_led_effect(uint16_t *audio_levels) 
+#define NOISE_BASELINE_MAX_COUNT        125                
+#define DISPLAY_TOP_LEVEL               (LED_RING_NUM + 2)
+
+
+int compare_uint32(const void *a, const void *b)
 {
-    // 通过音频音量控制颜色变化
-    for (int i = 0; i < LED_RING_NUM; i++) {
-        uint8_t red = (audio_levels[i] >> 8) & 0xFF;
-        uint8_t green = (audio_levels[i] >> 16) & 0xFF;
-        uint8_t blue = audio_levels[i] & 0xFF;
-        
-        // 增加色调变化
-        led_ws2812_set_rgb(LED_RING_GPIO, i, red, green, blue, 0);
-    }
+    return (*(uint32_t *)a - *(uint32_t *)b);
 }
 
-// 对音频信号进行简单的频谱分析
-static void simple_fft_analysis(int *audio_data, size_t audio_len, uint16_t *audio_levels) 
-{
-    int sum = 0;
-    for (int i = 0; i < LED_RING_NUM; i++) {
-        sum = 0;
-        for (int j = 0; j < audio_len / LED_RING_NUM; j++) {
-            sum += abs(audio_data[i * (audio_len / LED_RING_NUM) + j]);
-        }
-        audio_levels[i] = sum / (audio_len / LED_RING_NUM);  // 计算平均值
-    }
-}
-
+static uint32_t s_noise_baseline_count = 0;
 void light_music_rhythm(int *audio_data, size_t audio_len)
 {
-    uint16_t audio_levels[LED_RING_NUM];
+    static uint32_t s_noise_baseline_buffer[NOISE_BASELINE_MAX_COUNT] = {0};
 
-    simple_fft_analysis(audio_data, audio_len, audio_levels);
-    display_led_effect(audio_levels);
-}
+    uint32_t rawValue = 0;
 
-/**
- * Audio-responsive effect: LEDs respond to simulated audio input levels.
- */
-void light_mode_audio_responsive()
-{
-    while (g_light_info.mode == LIGHT_MODE_AUDIO_RESPONSIVE) {
-        uint8_t audio_level = esp_random() % 256;
-        for (int i = 0; i < LED_RING_NUM; i++) {
-            if (i < (audio_level * LED_RING_NUM) / 256) {
-                led_ws2812_set_rgb(LED_RING_GPIO, i, 0, audio_level, 0, 0);
-            } else {
-                led_ws2812_set_rgb(LED_RING_GPIO, i, 0, 0, 0, 0);
-            }
+    for (int i = 0; i < audio_len; i++) {
+        rawValue += (abs(audio_data[i]) / audio_len);
+    }
+
+    s_noise_baseline_buffer[s_noise_baseline_count % NOISE_BASELINE_MAX_COUNT] = rawValue;
+    s_noise_baseline_count++;
+
+    if (s_noise_baseline_count == 1) {
+        led_ws2812_blink_start(LED_RING_GPIO, LED_RING_NUM, 0, 255, 0, 1000);
+        return;
+    } else if (s_noise_baseline_count < NOISE_BASELINE_MAX_COUNT ) {
+        return;
+    } else if (s_noise_baseline_count == NOISE_BASELINE_MAX_COUNT) {
+        ESP_LOGW(TAG, "Noise baseline collected");
+        led_ws2812_blink_stop(LED_RING_GPIO);
+    }
+
+    uint32_t avg = 0;
+    uint32_t min = -1;
+    uint32_t max = 0;
+
+    uint32_t *data = malloc(sizeof(uint32_t) * NOISE_BASELINE_MAX_COUNT);
+    memcpy(data, s_noise_baseline_buffer, sizeof(uint32_t) * NOISE_BASELINE_MAX_COUNT);
+    qsort(data, NOISE_BASELINE_MAX_COUNT, sizeof(uint32_t), compare_uint32);
+
+    for (int i = 0; i < NOISE_BASELINE_MAX_COUNT * 19 / 20; i++) {
+        avg += (data[i] / (NOISE_BASELINE_MAX_COUNT * 19 / 20));
+        min = (data[i] < min) ? data[i] : min;
+        max = (data[i] > max) ? data[i] : max;
+    }
+
+    free(data);
+    for (int i = 0; i < 2; i++) {
+        uint32_t index = (s_noise_baseline_count - i - 2) % NOISE_BASELINE_MAX_COUNT;
+        rawValue += s_noise_baseline_buffer[index];
+    }
+
+    rawValue /= 3;
+
+    float normalized = (float)(rawValue - min) / (max - min);
+    int displayHeight = 0;
+
+    float std = 0;
+
+    for (int i = 0; i < NOISE_BASELINE_MAX_COUNT; i++) {
+        std += (powf((s_noise_baseline_buffer[i] - avg)* normalized, 2) / NOISE_BASELINE_MAX_COUNT);
+    }
+
+    static uint32_t s_noise_threshold = 0;
+
+    if (s_noise_baseline_count == NOISE_BASELINE_MAX_COUNT) {
+        s_noise_threshold = avg * 1.1;
+    }
+
+    if (avg < s_noise_threshold) {
+        displayHeight = 0;
+    } else {
+        displayHeight = DISPLAY_TOP_LEVEL * normalized > LED_RING_NUM ? LED_RING_NUM : DISPLAY_TOP_LEVEL * normalized;
+    }
+
+    // ESP_LOGW(TAG, "rawValue: %d, normalized: %f, avg: %d std: %f, s_noise_threshold: %d", rawValue, normalized, avg, std, s_noise_threshold);
+
+   static uint16_t current_hue = 0;
+   static uint8_t current_saturation = 0;
+   current_saturation = (current_saturation + 1) % 100;
+
+    for (int i = 0; i < LED_RING_NUM; i++) {
+        if (i < displayHeight) {
+            current_hue = (s_noise_baseline_count +  i * 360 / LED_RING_NUM / 3) % 360;
+            led_ws2812_set_hsv(LED_RING_GPIO, i, current_hue, 100, 100, 0);
+        } else {
+            led_ws2812_set_rgb(LED_RING_GPIO, i, 0, 0, 0, 0);
         }
-        vTaskDelay(pdMS_TO_TICKS(50));
     }
 }
 
+#if 0
 /**
  * Clock simulation effect: LEDs represent hour and minute hands on a clock.
  */
@@ -465,6 +599,7 @@ void light_mode_clock_simulation()
         vTaskDelay(1000 / portTICK_PERIOD_MS);
     }
 }
+#endif
 
 /**
  * Rotating arrow effect: A rotating arrow of LEDs in different colors.
@@ -561,18 +696,10 @@ void light_mode_three_light_chase()
 }
 
 
-void boot_animation()
+static void boot_animation()
 {
-#define FADE_SPEED 100
-#define BOOT_ANIMATION_BRIGHTNESS 20
-    led_ws2812_set_rgb(LED_INDICATOR_GPIO, LED_INDICATOR_NUM, BOOT_ANIMATION_BRIGHTNESS, BOOT_ANIMATION_BRIGHTNESS, BOOT_ANIMATION_BRIGHTNESS, FADE_SPEED);
-    vTaskDelay(pdMS_TO_TICKS(FADE_SPEED));
-    
-    for (int i = 0; i < LED_RING_NUM; i++) {
-        led_ws2812_set_rgb(LED_RING_GPIO, i, BOOT_ANIMATION_BRIGHTNESS, BOOT_ANIMATION_BRIGHTNESS, BOOT_ANIMATION_BRIGHTNESS, FADE_SPEED);
-        vTaskDelay(pdMS_TO_TICKS(FADE_SPEED));
-    }
-
+#define FADE_SPEED 50
+#define BOOT_ANIMATION_BRIGHTNESS 100
     gpio_num_t light_gpio[] = {
         LED_BAR_1_GPIO,
         LED_BAR_2_GPIO,
@@ -582,10 +709,22 @@ void boot_animation()
         LED_BAR_6_GPIO,
     };
 
-    for (int i = 0; i < sizeof(light_gpio) / sizeof(light_gpio[0]); i++) {
-        led_pwm_set(light_gpio[i], BOOT_ANIMATION_BRIGHTNESS, FADE_SPEED);
-        vTaskDelay(pdMS_TO_TICKS(FADE_SPEED));
+    led_ws2812_blink_start(LED_INDICATOR_GPIO, LED_INDICATOR_NUM, BOOT_ANIMATION_BRIGHTNESS, BOOT_ANIMATION_BRIGHTNESS, BOOT_ANIMATION_BRIGHTNESS, 500);
+
+    for (int i = LED_RING_NUM - 1; i >= 0; i--) {
+        led_ws2812_set_hsv(LED_RING_GPIO, i, 360 / (LED_RING_NUM + 1) * i, 100, 100, 0);
+        vTaskDelay(pdMS_TO_TICKS(50));
     }
+
+    for (int i = 0; i < sizeof(light_gpio) / sizeof(light_gpio[0]); i++) {
+        led_pwm_set(light_gpio[i], 20, FADE_SPEED);
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+
+    led_ws2812_blink_stop(LED_INDICATOR_GPIO);
+
+    light_bar_set_on(g_light_info.bar_on);
+    light_ring_set_on(false);
 }
 
 
@@ -596,28 +735,60 @@ esp_err_t light_set_mode(light_mode_t mode)
 {
     g_light_info.mode = mode;
 
-    light_ring_set_on(false);
-    light_bar_set_on(false);
-    light_indicator_set_rgb(0, 0, 0);
+    // light_indicator_set_rgb(0, 0, 0);
 
     switch (mode) {
         case LIGHT_MODE_RING:
+            light_bar_set_on(false);
             light_ring_set_on(true);
             break;
         case LIGHT_MODE_BAR:
+            light_ring_set_on(false);
             light_bar_set_on(true);
             break;
         case LIGHT_MODE_RING_BAR:
             light_ring_set_on(true);
             light_bar_set_on(true);
             break;
-        default:
+
+        case LIGHT_MODE_NONE:
             break;
+
+        case LIGHT_MODE_AUDIO_RESPONSIVE:
+            s_noise_baseline_count = 0;
+            ESP_LOGW(TAG, "Light mode: Audio Responsive");
+            break;
+        
+        default: {
+            if (mode < LIGHT_MODE_EFFECT || mode > LIGHT_MODE_THREE_LIGHT_CHASE) {
+                ESP_LOGE(TAG, "Invalid light mode: %d", mode);
+                return ESP_ERR_INVALID_ARG;
+            }
+
+            const char *mode_str[] = {
+                "Rainbow Spin",
+                "Bidirectional Chase",
+                "Breathing",
+                "Audio Responsive",
+                "Rotating Arrow",
+                "Ring Wave",
+                "Breathing Ring",
+                "Radar Scan",
+                "Three Light Chase",
+            };
+
+            g_light_info.ring_on = true;
+
+            ESP_LOGI(TAG, "Light mode: %s", mode_str[mode - LIGHT_MODE_EFFECT - 1]);
+            break;
+        }
     }
+
+    g_light_info.mode = mode;
+    storage_set("light_info", &g_light_info, sizeof(light_info_t));
 
     return ESP_OK;
 }
-
 
 esp_err_t light_get_mode(light_mode_t *mode)
 {
@@ -641,6 +812,7 @@ esp_err_t light_indicator_blink_rgb(uint8_t r, uint8_t g, uint8_t b, uint32_t du
 {
     led_ws2812_set_rgb(LED_INDICATOR_GPIO, LED_INDICATOR_NUM, r, g, b, 0);
     xTimerStart(xTimerCreate("light_indicator_blink", pdMS_TO_TICKS(duration_ms), pdFALSE, NULL, light_indicator_set_rgb_cb), 0);
+
     return ESP_OK;
 }
 
@@ -648,13 +820,12 @@ void light_mode_task(void *arg)
 {
     boot_animation();
 
-    if (g_light_info.bar_on) {
-        light_bar_set_cwt(g_light_info.bar_brightness, g_light_info.bar_temperature, LED_FADE_MS);
-    }
-
-    if (g_light_info.ring_on) {
-        light_ring_set_hsv(g_light_info.ring_hue, g_light_info.ring_saturation, g_light_info.ring_value);
-    }
+    // light_bar_set_cwt(100, 50, 60 * 1000);
+    // // light_ring_set_hsv(100, 0, );
+    // light_set_mode(LIGHT_MODE_BREATHING_RING);
+    // vTaskDelay(pdMS_TO_TICKS(100));
+    // light_set_mode(LIGHT_MODE_AUDIO_RESPONSIVE);
+    // ESP_LOGW(TAG, "Light mode: %d", g_light_info.mode);
 
     while (1) {
         if (g_light_info.mode <= LIGHT_MODE_EFFECT) {
@@ -673,11 +844,12 @@ void light_mode_task(void *arg)
                 light_mode_breathing();
                 break;
             case LIGHT_MODE_AUDIO_RESPONSIVE:
-                light_mode_audio_responsive();
+                // light_mode_audio_responsive();
+                vTaskDelay(pdMS_TO_TICKS(100));
                 break;
-            case LIGHT_MODE_CLOCK_SIMULATION:
-                light_mode_clock_simulation();
-                break;
+            // case LIGHT_MODE_CLOCK_SIMULATION:
+            //     light_mode_clock_simulation();
+            //     break;
             case LIGHT_MODE_ROTATING_ARROW:
                 light_mode_rotating_arrow();
                 break;
@@ -709,7 +881,7 @@ esp_err_t light_init(void)
 {
     ESP_LOGI(TAG, "Dummy Light Driver Init.");
 
-    // storage_get("light_info", &g_light_info, sizeof(light_info_t));
+    storage_get("light_info", &g_light_info, sizeof(light_info_t));
 
     led_ws2812_config_t ws2812_config = LED_WS2812_CONFIG_DEFAULT();
     led_ws2812_init(&ws2812_config);
@@ -728,7 +900,7 @@ esp_err_t light_init(void)
         LED_BAR_6_GPIO,
     };
     led_pwm_config_t pwm_config = LED_PWM_CONFIG_DEFAULT();
-    pwm_config.max_channel = sizeof(light_gpio) / sizeof(light_gpio[0]) + 1;
+    pwm_config.max_channel = sizeof(light_gpio) / sizeof(light_gpio[0]);
 
     led_pwm_init(&pwm_config);
     for (int i = 0; i < sizeof(light_gpio) / sizeof(light_gpio[0]); i++) {

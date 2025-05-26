@@ -1,4 +1,41 @@
 document.addEventListener('DOMContentLoaded', () => {
+    fetch('/device-status')  // 发送请求获取设备状态
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Failed to fetch device status');
+        }
+        return response.json();
+    })
+    .then(data => {
+        // 更新 Wi-Fi、BLE 和 HomeKit 的状态图标（之前的逻辑）
+        const wifiIcon = document.getElementById('wifi-icon');
+        const bleIcon = document.getElementById('ble-icon');
+        const homekitIcon = document.getElementById('homekit-icon');
+        
+        wifiIcon.className = data.wifi ? 'fas fa-wifi connected' : 'fas fa-wifi disconnected';
+        bleIcon.className = data.ble ? 'fas fa-bluetooth enabled' : 'fas fa-bluetooth disabled';
+        homekitIcon.className = data.homekit ? 'fas fa-home configured' : 'fas fa-home not-configured';
+
+        // 将获取到的 ssid 和密码填入输入框
+        const ssidInput = document.getElementById('ssid');
+        const passwordInput = document.getElementById('password');
+
+        if (data.ssid) {
+            ssidInput.value = data.ssid;  // 填入获取到的 SSID
+        }
+        
+        if (data.password) {
+            passwordInput.value = data.password;  // 填入获取到的密码
+        }
+
+        const wifi_csi = document.getElementById('wifi-csi');
+        wifi_csi.checked = data.wifi_csi;
+    })
+    .catch(error => {
+        console.error('Error fetching device status:', error);
+        showError('获取设备状态失败');  // 显示错误提示
+    });
+
     // 标签页切换
     const navButtons = document.querySelectorAll('.nav-btn');
     const tabs = document.querySelectorAll('.tab');
@@ -155,7 +192,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const sendPostRequest_white = throttleWithTrailing(() => {
         sendPostRequest('/white-settings', { brightness: Number(brightnessSlider.value), colorTemp: Number(colorTempSlider.value), on: Number(lampOn) });
-    }, 50);
+    }, 100);
 
     // 初始化
     window.addEventListener('DOMContentLoaded', () => {
@@ -275,14 +312,38 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    const switchElement = document.getElementById("wifi-csi");
+    // switchElement.addEventListener('change', () => {
+    //     const wifi_csi = switchElement.checked ? 1 : 0;
+    //     sendPostRequest('/wifi-csi', { wifi_csi });
+    // });
+
     // 定时开关表单提交
     const timerForm = document.getElementById('timer-form');
     timerForm.addEventListener('submit', (e) => {
         e.preventDefault();
-        const timerOn = document.getElementById('timer-on').value;
-        const timerOff = document.getElementById('timer-off').value;
-        sendPostRequest('/timer-switch', { timerOn, timerOff });
+        const sleep = document.getElementById('timer-on').value;
+        const wake = document.getElementById('timer-off').value;
+        const csi  =  document.getElementById('wifi-csi').checked ? 1 : 0;
+
+        if (sleep.valueOf() > wake.valueOf()) {
+            showError('睡眠时间不能晚于唤醒时间');
+            return;
+        }
+
+        sendPostRequest('/nightlight-config', { sleep, wake, csi });
     });
+
+    function showError(message) {
+        const errorMessage = document.getElementById('error-message');
+        errorMessage.textContent = message;
+        errorMessage.style.display = 'block';
+    
+        // 3秒后自动隐藏
+        setTimeout(() => {
+            errorMessage.style.display = 'none';
+        }, 3000);
+    }    
 
     // 通用发送 POST 请求函数
     function sendPostRequest(endpoint, data) {
@@ -294,26 +355,19 @@ document.addEventListener('DOMContentLoaded', () => {
             body: JSON.stringify(data)
         })
         .then(response => {
-            if(!response.ok) {
+            if (!response.ok) {
                 throw new Error(`HTTP error! status: ${response.status}`);
             }
             return response.json();
         })
         .then(data => {
             console.log('Success:', data);
-            // 可以根据需要添加反馈给用户的逻辑
+            // 请求成功时无提示
         })
-        .catch((error) => {
+        .catch(error => {
             console.error('Error:', error);
-            // 可以根据需要添加错误反馈给用户的逻辑
+            showError('控制失败，请检查网络');
         });
     }
-
-    // 初始化默认值
-    brightnessWhiteSlider.value = 50;
-    brightnessWhiteValue.textContent = '50%';
-    saturationSlider.value = 100;
-    saturationValue.textContent = '100%';
-    brightnessColorSlider.value = 100;
-    brightnessColorValue.textContent = '100%';
 });
+

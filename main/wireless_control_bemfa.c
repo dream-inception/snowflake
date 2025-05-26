@@ -47,7 +47,7 @@ static void process_and_handle_command(const char *command_str, size_t len)
         return;
     }
 
-    char *cmd_copy = malloc(len + 1);
+    char *cmd_copy = calloc(1, len + 1);
     memcpy(cmd_copy, command_str, len);
 
     if (strncmp(cmd_copy, "on#", 3) == 0) {
@@ -82,8 +82,7 @@ static void process_and_handle_command(const char *command_str, size_t len)
         light_ring_set_on(false);
         light_bar_set_on(false);
         ESP_LOGI(TAG, "Command: off");
-    }
-    else {
+    } else {
         ESP_LOGE(TAG, "Unknown command: %.*s", len, command_str);
     }
 
@@ -149,11 +148,12 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
 static void wifi_event_handler(void *arg, esp_event_base_t event_base,
                                int32_t event_id, void *event_data)
 {
-    esp_mqtt_client_handle_t s_client = NULL;
+   static esp_mqtt_client_handle_t s_client = NULL;
     // ESP_LOGW(TAG, "event_base: %s, event_id: %ld", event_base, event_id);
     switch (event_id) {
         case IP_EVENT_STA_GOT_IP: {
             if (s_client == NULL) {
+                ESP_LOGW(TAG, "bemfa is start");
                 esp_mqtt_client_config_t mqtt_cfg = {
                     .broker.address.uri = CONFIG_BROKER_URL,
                     .credentials.client_id = g_client_id,

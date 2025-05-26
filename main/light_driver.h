@@ -36,7 +36,7 @@ typedef enum {
     LIGHT_MODE_BIDIRECTIONAL_CHASE,      // Bidirectional chase effect
     LIGHT_MODE_BREATHING,                // Breathing effect
     LIGHT_MODE_AUDIO_RESPONSIVE,         // Audio-responsive effect
-    LIGHT_MODE_CLOCK_SIMULATION,         // Clock simulation effect
+    // LIGHT_MODE_CLOCK_SIMULATION,         // Clock simulation effect
     LIGHT_MODE_ROTATING_ARROW,           // Rotating arrow effect
     LIGHT_MODE_RING_WAVE,                // Ring wave effect
     LIGHT_MODE_BREATHING_RING,           // Breathing ring effect
@@ -52,11 +52,14 @@ esp_err_t light_ring_set_saturation(uint8_t saturation);
 esp_err_t light_ring_set_value(uint8_t value);
 esp_err_t light_ring_set_hsv(uint16_t hue, uint8_t saturation, uint8_t value);
 esp_err_t light_ring_set_on(bool on);
+esp_err_t light_ring_get_on(bool *on);
 
 esp_err_t light_ring_get_hue(uint16_t *hue);
 esp_err_t light_ring_get_saturation(uint8_t *saturation);
 esp_err_t light_ring_get_value(uint8_t *value);
 esp_err_t light_ring_get_hsv(uint16_t *hue, uint8_t *saturation, uint8_t *value);
+esp_err_t light_ring_blink_start(uint16_t hue, uint8_t saturation, uint8_t value, uint32_t period_ms);
+esp_err_t light_ring_blink_stop(void);
 
 esp_err_t light_bar_set_brightness(int8_t brightness);
 esp_err_t light_bar_set_temperature(int8_t temperature);
@@ -66,6 +69,8 @@ esp_err_t light_bar_get_on(bool *on);
 esp_err_t light_bar_get_brightness(uint8_t *brightness);
 esp_err_t light_bar_get_temperature(uint8_t *temperature);
 esp_err_t light_bar_set_cwt(int8_t brightness, int8_t temperature, uint32_t fade_ms);
+esp_err_t light_bar_blink_start(int8_t brightness, int8_t temperature, uint32_t period_ms);
+esp_err_t light_bar_blink_stop(void);
 
 esp_err_t light_indicator_set_rgb(uint8_t red, uint8_t green, uint8_t blue);
 esp_err_t light_indicator_blink_rgb(uint8_t red, uint8_t green, uint8_t blue, uint32_t duration_ms);

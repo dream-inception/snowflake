@@ -24,9 +24,6 @@
 #include <hap_apple_chars.h>
 #include <hap_fw_upgrade.h>
 
-#include <iot_button.h>
-
-#include <app_wifi.h>
 #include <app_hap_setup_payload.h>
 
 #include "esp_event.h"
@@ -41,7 +38,7 @@
 static const char *TAG = "wireless_control_homekit";
 
 #define CONFIG_EXAMPLE_SETUP_CODE    "111-22-111"
-#define CONFIG_EXAMPLE_SETUP_ID      "ES33"
+#define CONFIG_EXAMPLE_SETUP_ID      "ES34"
 
 /* Mandatory identify routine for the accessory.
  * In a real accessory, something like LED blink should be implemented
@@ -109,6 +106,24 @@ esp_err_t wireless_control_homekit_reset(void)
     return ESP_OK;
 }
 
+void hap_event_handler(hap_event_t event, void *data)
+{
+    // switch (event) {
+    //     case HAP_EVENT_PAIRING_STARTED:
+    //         ESP_LOGI(TAG, "HAP_EVENT_PAIRING_STARTED");
+    //         break;
+    //     case HAP_EVENT_PAIRING_ABORTED:
+    //         ESP_LOGI(TAG, "HAP_EVENT_PAIRING_ABORTED");
+    //         break;
+    //     case HAP_EVENT_GET_ACC_COMPLETED:
+    //         ESP_LOGI(TAG, "HAP_EVENT_GET_ACC_COMPLETED");
+    //         break;
+    //     default:
+    //         ESP_LOGW(TAG, "Unknown event: %d", event);
+    //         break;
+    // }
+}
+
 /*The main thread for handling the Light Bulb Accessory */
 esp_err_t wireless_control_homekit_start(const char *device_name)
 {
@@ -173,6 +188,8 @@ esp_err_t wireless_control_homekit_start(const char *device_name)
     }
     /* Set the write callback for the service */
     hap_serv_set_write_cb(service, light_write);
+
+    hap_register_event_handler(hap_event_handler);
     
     /* Add the Light Bulb Service to the Accessory Object */
     hap_acc_add_serv(accessory, service);

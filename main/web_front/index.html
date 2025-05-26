@@ -12,6 +12,7 @@
 </head>
 <body>
     <div class="container">
+        <div id="error-message" class="error-message"></div>
         <!-- 网络配置标签页 -->
         <div class="tab" id="network-config">
             <h2><i class="fas fa-network-wired"></i>网络配置</h2>
@@ -28,8 +29,27 @@
                         <button type="button" id="toggle-password" class="toggle-password"><i class="fas fa-eye"></i></button>
                     </div>
                 </div>
-
+     
                 <button type="submit" class="submit-btn"><i class="fas fa-paper-plane"></i> 提交</button>
+
+                <div class="status-container">
+                    <div class="status-card">
+                        <i id="wifi-icon" class="fas fa-wifi"></i>
+                        <p>Wi-Fi</p>
+                    </div>
+                    <div class="status-card">
+                        <i id="ble-icon" class="fas fa-bluetooth"></i>
+                        <p>BLE</p>
+                    </div>
+                    <div class="status-card">
+                        <i id="homekit-icon" class="fas fa-home"></i>
+                        <p>HomeKit</p>
+                    </div>
+                    <!-- <div class="status-card">
+                        <i id="nightlight-icon" class="fas fa-moon"></i>
+                        <p>nightlight</p>
+                    </div> -->
+                </div>
             </form>
         </div>
 
@@ -163,16 +183,25 @@
 
         <!-- 定时开关标签页 -->
         <div class="tab" id="timer-switch">
-            <h2><i class="fas fa-clock"></i>定时开关</h2>
+            <h2><i class="fas fa-clock"></i>小夜灯配置</h2>
             <form id="timer-form">
                 <div class="form-group">
-                    <label for="timer-on">开灯时间:</label>
-                    <input type="time" id="timer-on" name="timer-on" required>
+                    <label for="timer-on">入睡时间:</label>
+                    <input type="time" id="timer-on" name="timer-on" value="00:00" required>
                 </div>
                 <div class="form-group">
-                    <label for="timer-off">关灯时间:</label>
-                    <input type="time" id="timer-off" name="timer-off" required>
+                    <label for="timer-off">起床时间:</label>
+                    <input type="time" id="timer-off" name="timer-off" value="06:00" required>
                 </div>
+
+                <div class="form-group">
+                    <label for="wifi-csi">Wi-Fi 无线感知:</label>
+                    <label class="wifi-csi-switch">
+                        <input type="checkbox" id="wifi-csi" name="wifi-csi">
+                        <span class="wifi-csi-slider"></span>
+                    </label>
+                </div>
+
                 <button type="submit" class="submit-btn"><i class="fas fa-paper-plane"></i> 设置定时</button>
             </form>
         </div>
@@ -192,11 +221,11 @@
         <button class="nav-btn" data-tab="scene-selection"><i class="fas fa-wand-magic-sparkles"></i>
           <span>场景选择</span>
         </button>
-        <button class="nav-btn" data-tab="timer-switch"><i class="fas fa-clock"></i>
-          <span>定时开关</span>
+        <button class="nav-btn" data-tab="timer-switch"><i class="fas fa-moon"></i>
+          <span>夜灯设置</span>
         </button>
     </div>
 
-    <script src="script.js"></script>
+    <script src="script.js" defer></script>
 </body>
 </html>
