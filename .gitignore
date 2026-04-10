@@ -96,3 +96,6 @@ sd_content
 
 test
 temp
+
+# esp-csi: keep headers and prebuilt libs, exclude source
+components/esp-csi/src/
